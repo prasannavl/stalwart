@@ -148,6 +148,7 @@ impl<T: SessionStream> SessionData<T> {
                 .await
                 .caused_by(trc::location!())?
                 .unwrap();
+            let selected_mailbox_id = mailbox.as_ref().map(|mailbox| mailbox.id);
 
             let mut buf = Vec::with_capacity(64);
 
@@ -172,6 +173,16 @@ impl<T: SessionStream> SessionData<T> {
             }
             // Obtain status of changed mailboxes
             for mailbox_name in changes.changed {
+                if selected_mailbox_id
+                    .and_then(|selected_mailbox_id| {
+                        self.get_mailbox_by_name(&mailbox_name)
+                            .map(|mailbox_id| mailbox_id == selected_mailbox_id)
+                    })
+                    .unwrap_or(false)
+                {
+                    continue;
+                }
+
                 if let Ok(status) = self
                     .status(
                         mailbox_name,

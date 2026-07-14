@@ -115,12 +115,8 @@ pub async fn test(
     imap_check
         .assert_read(Type::Status, ResponseType::Ok)
         .await
-        .assert_contains("MESSAGES 1")
-        .assert_contains("UNSEEN 1");
-    imap_check
-        .assert_read(Type::Status, ResponseType::Ok)
-        .await
-        .assert_contains("* 1 EXISTS");
+        .assert_contains("* 1 EXISTS")
+        .assert_not_contains("STATUS \"Parmeggiano\"");
     imap_check
         .assert_read(Type::Status, ResponseType::Ok)
         .await
@@ -151,12 +147,8 @@ pub async fn test(
     imap_check
         .assert_read(Type::Status, ResponseType::Ok)
         .await
-        .assert_contains("MESSAGES 0")
-        .assert_contains("UNSEEN 0");
-    imap_check
-        .assert_read(Type::Status, ResponseType::Ok)
-        .await
-        .assert_contains("* 1 EXPUNGE");
+        .assert_contains("* 1 EXPUNGE")
+        .assert_not_contains("STATUS \"Parmeggiano\"");
     imap_check
         .assert_read(Type::Status, ResponseType::Ok)
         .await
