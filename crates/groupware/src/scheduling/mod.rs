@@ -238,7 +238,14 @@ impl Attendee<'_> {
 impl Email {
     pub fn new(email: &str, local_addresses: &[String]) -> Option<Self> {
         email.contains('@').then(|| {
-            let email = email.trim().trim_start_matches("mailto:").to_lowercase();
+            let email = email.trim();
+            let email = email
+                .get(..7)
+                .filter(|prefix| prefix.eq_ignore_ascii_case("mailto:"))
+                .map(|_| &email[7..])
+                .unwrap_or(email)
+                .trim()
+                .to_lowercase();
             let is_local = local_addresses.contains(&email);
             Email { email, is_local }
         })
@@ -250,6 +257,31 @@ impl Email {
         } else {
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Email;
+
+    #[test]
+    fn normalizes_mailto_scheme_case_insensitively() {
+        let local_addresses = vec!["user@example.com".to_string()];
+
+        for address in [
+            "user@example.com",
+            "mailto:user@example.com",
+            "MAILTO:user@example.com",
+            "MaIlTo: User@Example.com ",
+        ] {
+            let email = Email::new(address, &local_addresses).unwrap();
+            assert_eq!(email.email, "user@example.com");
+            assert!(email.is_local);
+        }
+
+        let email = Email::new("x-mailto:user@example.com", &local_addresses).unwrap();
+        assert_eq!(email.email, "x-mailto:user@example.com");
+        assert!(!email.is_local);
     }
 }
 
