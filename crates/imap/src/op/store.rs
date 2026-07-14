@@ -5,10 +5,7 @@
  */
 
 use super::{FromModSeq, ImapContext};
-use crate::{
-    core::{SelectedMailbox, Session, SessionData},
-    spawn_op,
-};
+use crate::core::{SelectedMailbox, Session, SessionData};
 use ahash::AHashSet;
 use common::{network::SessionStream, storage::index::ObjectIndexBuilder};
 use email::{
@@ -52,13 +49,11 @@ impl<T: SessionStream> Session<T> {
         let (data, mailbox) = self.state.select_data();
         let is_condstore = self.is_condstore || mailbox.is_condstore;
 
-        spawn_op!(data, {
-            let response = data
-                .store(arguments, mailbox, is_uid, is_condstore, op_start)
-                .await?;
+        let response = data
+            .store(arguments, mailbox, is_uid, is_condstore, op_start)
+            .await?;
 
-            data.write_bytes(response).await
-        })
+        data.write_bytes(response).await
     }
 }
 

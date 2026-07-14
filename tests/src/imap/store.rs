@@ -72,4 +72,30 @@ pub async fn test(imap: &mut ImapConnection, _imap_check: &mut ImapConnection, t
         .await
         .assert_count("FLAGS", 3)
         .assert_count("Answered", 0);
+
+    // Pipelined commands must observe STORE completion order.
+    imap.send("CREATE PipelineStore").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok).await;
+    imap.append(
+        "PipelineStore",
+        "From: test@example.com\r\nSubject: pipeline\r\n\r\ntest",
+    )
+    .await;
+    imap.send("SELECT PipelineStore").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok).await;
+
+    imap.send_raw("_x STORE 1 +FLAGS.SILENT (\\Deleted)\r\n_x EXPUNGE\r\n")
+        .await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok)
+        .await
+        .assert_contains("STORE completed");
+    imap.assert_read(Type::Tagged, ResponseType::Ok)
+        .await
+        .assert_contains("1 EXPUNGE")
+        .assert_contains("EXPUNGE completed");
+
+    imap.send("SELECT INBOX").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok).await;
+    imap.send("DELETE PipelineStore").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok).await;
 }
