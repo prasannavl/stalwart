@@ -29,6 +29,7 @@ use common::{
 };
 use mail_auth::{
     AuthenticatedMessage, AuthenticationResults, Dkim2Result, DkimResult, DmarcResult, ReceivedSpf,
+    SpfOutput,
     common::{
         crypto::Algorithm,
         headers::{Header, HeaderWriter},
@@ -349,8 +350,19 @@ impl<T: SessionStream> Session<T> {
 
         // Verify DMARC
         let is_report = !self.is_authenticated() && self.is_report();
-        let (dmarc_result, dmarc_policy) = match &self.data.spf_mail_from {
-            Some(spf_output) if dmarc.verify() => {
+        let (dmarc_result, dmarc_policy) = match dmarc.verify() {
+            true => {
+                let rfc5321_mail_from_domain = if !mail_from.domain.is_empty() {
+                    &mail_from.domain
+                } else {
+                    &self.data.helo_domain
+                };
+                let spf_output_default = SpfOutput::new(rfc5321_mail_from_domain.to_string());
+                let spf_output = self
+                    .data
+                    .spf_mail_from
+                    .as_ref()
+                    .unwrap_or(&spf_output_default);
                 let time = Instant::now();
                 let dmarc_output =
                     self.server
@@ -363,11 +375,7 @@ impl<T: SessionStream> Session<T> {
                                 message: &auth_message,
                                 dkim_output: &dkim_output,
                                 dkim2_output: dkim2_output.as_ref(),
-                                rfc5321_mail_from_domain: if !mail_from.domain.is_empty() {
-                                    &mail_from.domain
-                                } else {
-                                    &self.data.helo_domain
-                                },
+                                rfc5321_mail_from_domain,
                                 spf_output,
                             },
                         ))
@@ -432,7 +440,7 @@ impl<T: SessionStream> Session<T> {
 
                 (dmarc_result.into(), dmarc_policy.into())
             }
-            _ => (None, None),
+            false => (None, None),
         };
 
         // Analyze reports

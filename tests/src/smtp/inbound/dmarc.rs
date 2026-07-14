@@ -73,10 +73,16 @@ async fn dmarc() {
                 else_: "relaxed".into(),
             },
             spf_from_verify: Expression {
-                match_: List::from_iter([ExpressionMatch {
-                    if_: "remote_ip = '10.0.0.2'".into(),
-                    then: "strict".into(),
-                }]),
+                match_: List::from_iter([
+                    ExpressionMatch {
+                        if_: "remote_ip = '10.0.0.3'".into(),
+                        then: "disable".into(),
+                    },
+                    ExpressionMatch {
+                        if_: "remote_ip = '10.0.0.2'".into(),
+                        then: "strict".into(),
+                    },
+                ]),
                 else_: "relaxed".into(),
             },
             arc_verify: Expression {
@@ -328,6 +334,32 @@ async fn dmarc() {
         )
         .await;
     test.assert_no_events();
+
+    // DMARC must still evaluate DKIM alignment when MAIL FROM SPF is disabled.
+    let mut session_without_mail_from_spf = test.new_mta_session();
+    session_without_mail_from_spf.data.remote_ip_str = "10.0.0.3".into();
+    session_without_mail_from_spf.data.remote_ip = session_without_mail_from_spf
+        .data
+        .remote_ip_str
+        .parse()
+        .unwrap();
+    session_without_mail_from_spf.eval_session_params().await;
+    session_without_mail_from_spf.ehlo("mx.example.com").await;
+    session_without_mail_from_spf
+        .send_message(
+            "bill@example.com",
+            &["jdoe@localdomain.org"],
+            "test:dkim",
+            "250",
+        )
+        .await;
+    test.expect_message()
+        .await
+        .read_lines(&test)
+        .await
+        .assert_contains("dkim=pass")
+        .assert_contains("dmarc=pass")
+        .assert_not_contains("Received-SPF:");
 
     // Messages passing DMARC should be accepted
     session
