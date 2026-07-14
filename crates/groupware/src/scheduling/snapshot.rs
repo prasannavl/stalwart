@@ -9,10 +9,19 @@ use crate::scheduling::{
     ItipParticipant, ItipSnapshot, ItipSnapshots, ItipTime, ItipValue, Organizer, RecurrenceId,
 };
 use ahash::AHashMap;
+use calcard::common::timezone::Tz;
 use calcard::icalendar::{
     ICalendar, ICalendarParameterName, ICalendarParameterValue, ICalendarProperty,
     ICalendarScheduleAgentValue, ICalendarValue, Uri,
 };
+
+fn snapshot_timezone_code(tz: Tz) -> u16 {
+    if tz.is_floating() {
+        Tz::UTC.as_id()
+    } else {
+        tz.as_id()
+    }
+}
 
 pub fn itip_snapshot<'x, 'y>(
     ical: &'x ICalendar,
@@ -316,7 +325,7 @@ pub fn itip_snapshot<'x, 'y>(
                                     ItipEntryValue::DateTime(ItipDateTime {
                                         date: date.as_ref(),
                                         tz_id,
-                                        tz_code: tz.as_id(),
+                                        tz_code: snapshot_timezone_code(tz),
                                         timestamp: date
                                             .to_date_time_with_tz(tz)
                                             .map(|dt| dt.timestamp())
@@ -357,6 +366,18 @@ pub fn itip_snapshot<'x, 'y>(
         })
     } else {
         Err(ItipError::NotOrganizerNorAttendee)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::snapshot_timezone_code;
+    use calcard::common::timezone::Tz;
+
+    #[test]
+    fn floating_times_do_not_use_the_floating_timezone_id() {
+        assert_eq!(snapshot_timezone_code(Tz::Floating), Tz::UTC.as_id());
+        assert_eq!(snapshot_timezone_code(Tz::UTC), Tz::UTC.as_id());
     }
 }
 
